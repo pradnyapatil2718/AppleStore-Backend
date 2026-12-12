@@ -9,6 +9,9 @@ https://docs.djangoproject.com/en/6.1/topics/settings/
 For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
+import pymysql
+
+pymysql.install_as_MySQLdb()
 import os
 from dotenv import load_dotenv
 from pathlib import Path
@@ -28,8 +31,15 @@ SECRET_KEY = os.environ.get(
 )
 
 DEBUG = os.environ.get('DEBUG', 'True').lower() == 'true'
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
-if not DEBUG and SECRET_KEY == 'django-insecure-local-development-key':
+SECURE_SSL_REDIRECT = not DEBUG
+
+SESSION_COOKIE_SECURE = not DEBUG
+
+CSRF_COOKIE_SECURE = not DEBUG
+
+if not DEBUG and ( not SECRET_KEY or SECRET_KEY == 'django-insecure-local-development-key'):
     raise ValueError('Production SECRET_KEY is missing')
 
 ALLOWED_HOSTS = [
@@ -76,6 +86,7 @@ REST_FRAMEWORK = {
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -109,12 +120,20 @@ WSGI_APPLICATION = 'Applestore.wsgi.application'
 
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'applestoredb',
-        'USER':'root',
-        'PASSWORD': os.environ.get('DB_PASSWORD'),
-        'HOST': 'localhost',
-        'PORT': 3306,
+        'ENGINE': 'django_tidb',
+        'NAME': os.environ['TIDB_DB_NAME'],
+        'USER': os.environ['TIDB_USER'],
+        'PASSWORD': os.environ['TIDB_PASSWORD'],
+        'HOST': os.environ['TIDB_HOST'],
+        'PORT': os.environ['TIDB_PORT'],
+        'OPTIONS': {
+            'charset': 'utf8mb4',
+            'ssl': {
+                'ca': os.environ['TIDB_CA_PATH'],
+            },
+            'ssl_verify_cert': True,
+            'ssl_verify_identity': True,
+        },
     }
 }
 
@@ -154,16 +173,25 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+    },
+}
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+# MAILERS = {
+#     'default': {
+#         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+#     },
+# }
 
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",

@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django import forms
 from .models import Product
-from django.core.files.storage import default_storage
+from cloudinary_storage.storage import MediaCloudinaryStorage
 
 
 class ProductAdminForm(forms.ModelForm):
@@ -19,8 +19,9 @@ class ProductAdmin(admin.ModelAdmin):
         image = form.cleaned_data.get('ImageFile')
 
         if image:
-            filename = default_storage.save('products/' + image.name, image)
-            obj.ProductImage = default_storage.url(filename)
+            storage = MediaCloudinaryStorage()
+            filename = storage.save('products/' + image.name, image)
+            obj.ProductImage = storage.url(filename)
 
         super().save_model(request, obj, form, change)
 
